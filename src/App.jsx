@@ -16,7 +16,7 @@ import {
     POLARITY_EVENT,
     SPAWN_SPEED_UPGRADE,
 } from "./data/gameConfig";
-import { playBreakSound } from "./utils/audio"
+import { playBackgroundMusic, playBreakSound } from "./utils/audio";
 import { createSmallButtonInstance, createGoldenButtonInstance } from "./utils/buttonUtils";
 import { findLightningChain, createLightningPoints, createLightningBranches } from "./utils/lightning";
 import { createPolarityRushButtons, togglePolarityButton, isPolarityWaveComplete } from "./utils/polarity";
@@ -28,7 +28,6 @@ import LightningEffect from "./components/LightningEffect";
 import AutoFinger from "./components/AutoFinger";
 import FireballDrop from "./components/FireballDrop";
 
-const initialGameSave = loadGameSave();
 const LANGUAGE_STORAGE_KEY = "doNotPressLanguage";
 
 function loadLanguage() {
@@ -44,21 +43,12 @@ function getRandomDuration([minimum, maximum]) {
     return minimum + Math.random() * (maximum - minimum);
 }
 
-function getInitialPolarityEventIndex() {
-    const savedEventIndex = initialGameSave.events.pendingPolarityEventIndex;
-    return savedEventIndex >= 0 && savedEventIndex < POLARITY_EVENT.attempts.length ? savedEventIndex : -1;
-}
-
-function getInitialStageIndex() {
-    return Math.min(Math.max(initialGameSave.progress.highestUnlockedStage, 0), BUTTONS.length - 1);
-}
-
-function getInitialGamePhase() {
-    if (!initialGameSave.events.hasSeenIntro) {
+function getInitialGamePhase({ hasSeenIntro, pendingPolarityEventIndex }) {
+    if (!hasSeenIntro) {
         return "intro";
     }
 
-    return getInitialPolarityEventIndex() >= 0 ? "polarityIntro" : "waiting";
+    return pendingPolarityEventIndex >= 0 ? "polarityIntro" : "waiting";
 }
 
 const EVENT_INTRO_DELAY_SECONDS = 2;
@@ -151,6 +141,8 @@ export default function App() {
 }
 
 function Game({ language }) {
+    const [initialGameSave] = useState(loadGameSave);
+    const savedPolarityEventIndex = initialGameSave.events.pendingPolarityEventIndex;
     const isArabic = language === "ar";
     function t(message, values) {
         const text = isArabic ? arabic[message] ?? message : message;
@@ -162,25 +154,24 @@ function Game({ language }) {
     const [runScore, setRunScore] = useState(0);
     const [bestScore, setBestScore] = useState(initialGameSave.progress.bestScore);
     const [buttonIndex, setButtonIndex] = useState(0);
-    const [highestUnlockedStage, setHighestUnlockedStage] = useState(getInitialStageIndex());
-    const [selectedStartingStage, setSelectedStartingStage] = useState(getInitialStageIndex());
+    const [highestUnlockedStage, setHighestUnlockedStage] = useState(initialGameSave.progress.highestUnlockedStage);
+    const [selectedStartingStage, setSelectedStartingStage] = useState(initialGameSave.progress.highestUnlockedStage);
     const currentButton = BUTTONS[buttonIndex];
-    const [activeSmallButtons, setActiveSmallButtons,] = useState([]);
+    const [activeSmallButtons, setActiveSmallButtons] = useState([]);
     const [goldenButtons, setGoldenButtons] = useState([]);
     const [rewardPopups, setRewardPopups] = useState([]);
     const [lightningEffect, setLightningEffect] = useState(null);
-    const [buttonDurability, setButtonDurability] = useState(
-        BUTTONS[0].durability,);
+    const [buttonDurability, setButtonDurability] = useState(BUTTONS[0].durability);
 
     const [energy, setEnergy] = useState(initialGameSave.progress.energy);
     const [fingerHealth, setFingerHealth] = useState(0);
     const [isRunActive, setIsRunActive] = useState(false);
     const [isMusicMuted, setIsMusicMuted] = useState(false);
-    const [gamePhase, setGamePhase] = useState(getInitialGamePhase());
+    const [gamePhase, setGamePhase] = useState(() => getInitialGamePhase(initialGameSave.events));
     const [introStep, setIntroStep] = useState("temptation");
     const [introResistanceSeconds, setIntroResistanceSeconds] = useState(null);
     const [stageMessage, setStageMessage] = useState("");
-    const [phaseTimeLeft, setPhaseTimeLeft] = useState(SMALL_BUTTON_PHASE.durationSeconds,);
+    const [phaseTimeLeft, setPhaseTimeLeft] = useState(SMALL_BUTTON_PHASE.durationSeconds);
     const [goldenRushTimeLeft, setGoldenRushTimeLeft] = useState(0);
     const [restartCooldown, setRestartCooldown] = useState(0);
     const [isButtonBreaking, setIsButtonBreaking] = useState(false);
@@ -200,12 +191,9 @@ function Game({ language }) {
     const [redLightHits, setRedLightHits] = useState(0);
     const [redLightState, setRedLightState] = useState("green");
     const [redLightResult, setRedLightResult] = useState(null);
-    const [polarityEventsPlayed, setPolarityEventsPlayed] = useState(Math.min(Math.max(initialGameSave.events.polarityEventsPlayed, 0), POLARITY_EVENT.attempts.length));
-    const [pendingPolarityEventIndex, setPendingPolarityEventIndex] = useState(getInitialPolarityEventIndex());
-    const [activePolarityEventIndex, setActivePolarityEventIndex] = useState(() => {
-        const savedEventIndex = getInitialPolarityEventIndex();
-        return savedEventIndex >= 0 ? savedEventIndex : null;
-    });
+    const [polarityEventsPlayed, setPolarityEventsPlayed] = useState(initialGameSave.events.polarityEventsPlayed);
+    const [pendingPolarityEventIndex, setPendingPolarityEventIndex] = useState(savedPolarityEventIndex);
+    const [activePolarityEventIndex, setActivePolarityEventIndex] = useState(savedPolarityEventIndex >= 0 ? savedPolarityEventIndex : null);
     const [polarityButtons, setPolarityButtons] = useState([]);
     const [polarityTimeLeft, setPolarityTimeLeft] = useState(0);
     const [polarityMoves, setPolarityMoves] = useState(0);
@@ -213,21 +201,12 @@ function Game({ language }) {
     const [polarityTargetIsWhite, setPolarityTargetIsWhite] = useState(true);
     const [polarityResult, setPolarityResult] = useState(null);
     const [isPolarityResolving, setIsPolarityResolving] = useState(false);
-    const [eventIntroTimeLeft, setEventIntroTimeLeft] = useState(getInitialPolarityEventIndex() >= 0 ? EVENT_INTRO_DELAY_SECONDS : 0);
-    const [autoFingerLevel, setAutoFingerLevel] = useState(() => {
-        const savedLevel = initialGameSave.upgrades.autoFingerLevel;
-        return Math.min(Math.max(savedLevel, 0), AUTO_FINGER.levels.length - 1);
-    });
+    const [eventIntroTimeLeft, setEventIntroTimeLeft] = useState(savedPolarityEventIndex >= 0 ? EVENT_INTRO_DELAY_SECONDS : 0);
+    const [autoFingerLevel, setAutoFingerLevel] = useState(initialGameSave.upgrades.autoFingerLevel);
     const [autoFingerVisualState, setAutoFingerVisualState] = useState(null);
-    const [fireballLevel, setFireballLevel] = useState(() => {
-        const savedLevel = initialGameSave.upgrades.fireballLevel;
-        return Math.min(Math.max(savedLevel, 0), FIREBALL_DROP.levels.length - 1);
-    });
+    const [fireballLevel, setFireballLevel] = useState(initialGameSave.upgrades.fireballLevel);
     const [fireballStrike, setFireballStrike] = useState(null);
-    const [chainLightningLevel, setChainLightningLevel] = useState(() => {
-        const savedLevel = initialGameSave.upgrades.chainLightningLevel;
-        return Math.min(Math.max(savedLevel, 0), CHAIN_LIGHTNING.levels.length - 1);
-    });
+    const [chainLightningLevel, setChainLightningLevel] = useState(initialGameSave.upgrades.chainLightningLevel);
 
     const chainLightningLevels = CHAIN_LIGHTNING.levels;
     const currentChainLightning = chainLightningLevels[chainLightningLevel];
@@ -677,8 +656,7 @@ function Game({ language }) {
             isRedLightEventMusic;
 
         if (shouldPlay) {
-            music.volume = 0.2;
-            music.play();
+            playBackgroundMusic(music);
         } else {
             music.pause();
         }
@@ -994,12 +972,7 @@ function Game({ language }) {
         }
 
         const finalStageIndex = BUTTONS.length - 1;
-        const music = musicRef.current;
-
-        if (music) {
-            music.volume = 0.2;
-            music.play();
-        }
+        playBackgroundMusic(musicRef.current);
 
         setSelectedStartingStage(finalStageIndex);
         setButtonIndex(finalStageIndex);
@@ -1280,8 +1253,7 @@ function Game({ language }) {
 
         if (music) {
             music.currentTime = 0;
-            music.volume = 0.2;
-            music.play();
+            playBackgroundMusic(music);
         }
 
         setFingerHealth(maxFingerHealth);
@@ -1292,7 +1264,7 @@ function Game({ language }) {
         setIsRunActive(true);
         setGamePhase("smallButtons");
         setPhaseTimeLeft(SMALL_BUTTON_PHASE.durationSeconds);
-        setActiveSmallButtons([createSmallButtonInstance(startingStage, healingButtonLevel),]);
+        setActiveSmallButtons([createSmallButtonInstance(startingStage, healingButtonLevel)]);
         setGoldenButtons([]);
         setGoldenRushTimeLeft(0);
         setIsButtonBreaking(false);

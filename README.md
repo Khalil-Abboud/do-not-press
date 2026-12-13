@@ -2,11 +2,11 @@
 
 **Do Not Press** is a small clicker/tycoon game based on the classic **“Do Not Press the Red Button”** internet meme. The player ignores one simple warning, is sentenced to the Button Testing Department, and must turn finger pain into **Press Energy**. That energy buys permanent upgrades, consumable tools, and automation powerful enough to defeat five increasingly cursed boss buttons.
 
-This project was created for the CashFactories developer test assignment. It is a complete, playable frontend demo rather than a production service: the main loop, progression, economy, seven upgrade systems, three events, structured persistence, automation, five stages, a demo ending, an endless continuation, and responsive desktop/mobile layouts are implemented.
+This single-player game has five boss stages, seven permanent upgrades, three bonus events, and an Endless Mode that repeats the final stage. Players choose English or Arabic on their first visit. The Arabic interface uses a right-to-left layout.
 
 ## Live demo
 
-[Play the current Netlify build](https://deluxe-conkies-fd1d1b.netlify.app/)
+[Play the Netlify demo](https://deluxe-conkies-fd1d1b.netlify.app/)
 
 ## Screenshots
 
@@ -37,23 +37,6 @@ The final boss stage with regular targets, healing buttons, Auto Finger, Chain L
 </p>
 
 The interface also has a dedicated compact layout for phones in landscape orientation.
-
-## Assignment requirements
-
-| Requirement | Implementation |
-| --- | --- |
-| One meme with a story/setting | The “Do Not Press the Red Button” meme becomes the Button Testing Department, introduced through a first-time temptation/punishment sequence and concluded after the fifth boss. |
-| Main resource | **Press Energy** is earned from destroyed targets, bosses, and successful events. |
-| Main player action | The player hunts and presses buttons before continuous finger-health drain ends the run. |
-| At least five upgrades | Press Power, Finger Health, Button Spawn Rate, Chain Lightning, Healing Buttons, Auto Finger, and Fireball Drop are permanent upgrade systems. Finger Repair Kits are an additional consumable purchase. |
-| At least three events | Golden Rush, Red Light / Green Light Verification, and Polarity Rush are fully playable and have different triggers, rules, risks, and rewards. |
-| Structured persistence | Progress, purchases, inventory, event history, intro/ending state, scores, and unlocked stages are stored in one versioned and validated `localStorage` document. |
-| Upgrades must affect progress | Every purchase changes damage, survival, resource availability, target flow, healing, or automated damage. |
-| Two upgrades must change mechanics | Chain Lightning, Healing Buttons, Auto Finger, Fireball Drop, and Button Spawn Rate change how the player interacts with the field rather than only multiplying a number. |
-| Development stages | Five boss stages have different durability, damage, presentation, rewards, and stage-scaled small targets. Defeated stages are unlocked as selectable starting points. |
-| Progress after reload | The structured save is loaded on startup and rewritten whenever persistent progress changes. |
-| Three monetization ideas | Three non-functional, non-pay-to-win concepts are documented in the [Monetization concepts](#monetization-concepts) section. |
-| Desktop and mobile | Responsive layouts support desktop, phone portrait, and phone landscape orientations. Pointer Events provide mouse and touch input through the same handlers. |
 
 ## Meme, story, and setting
 
@@ -144,7 +127,7 @@ Event intro screens have a short interaction lock before their start button beco
 
 ## Saving and data storage
 
-The demo uses browser `localStorage` as the assignment's structured storage option. All persistent data is stored as a single versioned JSON document under the `doNotPressSave` key:
+The game stores progress in a versioned JSON document under the browser's `doNotPressSave` key. The language preference is stored separately under `doNotPressLanguage`.
 
 ```text
 doNotPressSave
@@ -173,7 +156,7 @@ doNotPressSave
     └── hasSeenEnding
 ```
 
-`src/utils/storage.js` owns default creation, parsing, normalization, versioning, loading, and saving. Invalid or missing fields fall back to safe defaults. Temporary run data—current health, active targets, timers, current score, and boss durability—is deliberately excluded so reloading cannot resume a half-finished run.
+`src/utils/storage.js` validates saves on read and write. Missing or malformed values fall back to defaults, upgrade levels stay within their configured ranges, and invalid event indices are discarded. If browser storage is blocked, the game still runs, but progress cannot persist across reloads. Reloading starts outside the previous run because current health, targets, timers, score, and boss durability are temporary.
 
 This is appropriate for a small single-player test build, but it is client-authoritative: a user can edit browser data, and the save belongs to one browser origin. A production version would use the REST API and database described in the roadmap for accounts, cross-device sync, leaderboards, real purchases, and server-side validation.
 
@@ -197,7 +180,6 @@ This is appropriate for a small single-player test build, but it is client-autho
 - HTML audio for looping background music
 - Browser Pointer Events for mouse/touch input
 - Versioned browser `localStorage`
-- Netlify for the current static deployment
 
 The deployed demo has no runtime AI dependency, external API, backend, account system, or payment integration.
 
@@ -206,7 +188,7 @@ The deployed demo has no runtime AI dependency, external API, backend, account s
 ```text
 do-not-press/
 ├── docs/
-│   └── screenshots/          # Submission screenshots
+│   └── screenshots/          # Gameplay screenshots
 ├── public/
 │   └── audio/                # Background music
 ├── src/
@@ -215,6 +197,7 @@ do-not-press/
 │   │   ├── FireballDrop.jsx  # Warning lane, projectile, and impact
 │   │   └── LightningEffect.jsx # SVG chain-lightning presentation
 │   ├── data/
+│   │   ├── arabic.js         # Arabic translations
 │   │   └── gameConfig.js     # Balance, bosses, upgrades, events, and scaling
 │   ├── utils/
 │   │   ├── audio.js          # Generated sound helper
@@ -238,15 +221,15 @@ The prototype keeps the central state machine in `App.jsx` so the complete game 
 
 ### Requirements
 
-- Node.js `20.19+` or `22.12+`
+- Node.js `20.19.x` or later in the 20.x series, or `22.12.0` or later
 - npm
 
 ### Installation
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/Khalil-Abboud/do-not-press.git
 cd do-not-press
-npm install
+npm ci
 ```
 
 ### Development server
@@ -265,13 +248,13 @@ npm run build
 
 The deployable static files are generated in `dist/`.
 
+Run `npm test` to check save compatibility and recovery from invalid saves or unavailable browser storage.
+
 ## Deployment
 
-The current version is deployed as a static Vite build on Netlify:
+For Netlify, use `npm run build` as the build command and `dist` as the publish directory. You can also upload a locally built `dist` folder.
 
-1. Run `npm run build`.
-2. Open the Netlify project's **Deploys** page.
-3. Upload the generated `dist` directory.
+The [GitHub Pages workflow](.github/workflows/pages.yml) builds with the `/do-not-press/` base path. To use it, set the Pages deployment source to **GitHub Actions** in the repository settings.
 
 No environment variables are required for this frontend demo.
 
@@ -279,7 +262,7 @@ No environment variables are required for this frontend demo.
 
 AI tools were used as a development assistant, not as a runtime game feature. ChatGPT and Codex helped with:
 
-- Comparing assignment options and turning the selected meme into a game concept.
+- Developing the game concept and adapting the meme to its setting.
 - Dividing development into small implementation steps and explaining unfamiliar React/CSS concepts.
 - Brainstorming mechanics, event rules, upgrade progression, economy, and balance tradeoffs.
 - Generating and refining SVG/CSS effects such as Chain Lightning, Auto Finger, Fireball Drop, and button feedback.
@@ -351,8 +334,7 @@ Existing automation can gain new behavior, and additional systems could include 
 - There are no accounts, cross-device synchronization, backend validation, or real leaderboards yet.
 - Balance is suitable for demonstrating the loop but still needs broader play-testing and telemetry.
 - Endless Mode currently repeats the final stage rather than introducing infinite procedural modifiers.
-- The current interface and story are English-only.
-- Automated tests are not included in this test-build iteration; gameplay was evaluated through manual browser play-testing.
+- Save handling has automated checks. Gameplay and layout are checked in the browser.
 
 ## Audio credit
 

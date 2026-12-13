@@ -1,3 +1,14 @@
+function playBackgroundMusic(music) {
+    if (!music) {
+        return;
+    }
+
+    music.volume = 0.2;
+    music.play().catch(() => {
+        // Browsers can block or interrupt playback while the game keeps running.
+    });
+}
+
 function playBreakSound(duration = 1) {
     const audioContext = new AudioContext();
     const sampleRate = audioContext.sampleRate;
@@ -48,4 +59,4 @@ function playBreakSound(duration = 1) {
     });
 }
 
-export { playBreakSound };
+export { playBackgroundMusic, playBreakSound };

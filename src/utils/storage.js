@@ -1,90 +1,70 @@
+import {
+    AUTO_FINGER,
+    BUTTONS,
+    CHAIN_LIGHTNING,
+    FIREBALL_DROP,
+    HEALING_BUTTON_UPGRADE,
+    POLARITY_EVENT,
+    RED_LIGHT_EVENT,
+    SPAWN_SPEED_UPGRADE,
+} from "../data/gameConfig.js";
+
 const GAME_SAVE_KEY = "doNotPressSave";
 const GAME_SAVE_VERSION = 1;
 
-const DEFAULT_GAME_SAVE = {
-    version: GAME_SAVE_VERSION,
-    progress: {
-        energy: 0,
-        highestUnlockedStage: 0,
-        totalManualPresses: 0,
-        bestScore: 0,
-    },
-    upgrades: {
-        powerLevel: 0,
-        healthLevel: 0,
-        spawnSpeedLevel: 0,
-        chainLightningLevel: 0,
-        healingButtonLevel: 0,
-        autoFingerLevel: 0,
-        fireballLevel: 0,
-    },
-    inventory: {
-        healItemCount: 0,
-    },
-    events: {
-        completedGoldenRushes: [],
-        completedRedLightEvents: [],
-        polarityEventsPlayed: 0,
-        pendingPolarityEventIndex: -1,
-        hasSeenIntro: false,
-        hasSeenEnding: false,
-    },
-};
-
-function createDefaultGameSave() {
-    return {
-        ...DEFAULT_GAME_SAVE,
-        progress: { ...DEFAULT_GAME_SAVE.progress },
-        upgrades: { ...DEFAULT_GAME_SAVE.upgrades },
-        inventory: { ...DEFAULT_GAME_SAVE.inventory },
-        events: {
-            ...DEFAULT_GAME_SAVE.events,
-            completedGoldenRushes: [],
-            completedRedLightEvents: [],
-        },
-    };
+function normalizeAmount(value) {
+    return Number.isFinite(value) && value >= 0 ? value : 0;
 }
 
-function normalizeNumber(value, defaultValue) {
-    return Number.isFinite(value) ? value : defaultValue;
+function normalizeCount(value, maximum = Number.MAX_SAFE_INTEGER) {
+    return Number.isSafeInteger(value) ? Math.min(Math.max(value, 0), maximum) : 0;
 }
 
-function normalizeArray(value) {
-    return Array.isArray(value) ? value : [];
+function isValidIndex(value, length) {
+    return Number.isInteger(value) && value >= 0 && value < length;
+}
+
+function normalizeCompletedEvents(value, length) {
+    return Array.isArray(value)
+        ? [...new Set(value.filter((index) => isValidIndex(index, length)))]
+        : [];
 }
 
 function normalizeGameSave(savedGame) {
-    const defaults = createDefaultGameSave();
     const progress = savedGame?.progress ?? {};
     const upgrades = savedGame?.upgrades ?? {};
     const inventory = savedGame?.inventory ?? {};
     const events = savedGame?.events ?? {};
+    const polarityAttemptCount = POLARITY_EVENT.attempts.length;
+    const pendingPolarityEventIndex = events.pendingPolarityEventIndex;
 
     return {
         version: GAME_SAVE_VERSION,
         progress: {
-            energy: normalizeNumber(progress.energy, defaults.progress.energy),
-            highestUnlockedStage: normalizeNumber(progress.highestUnlockedStage, defaults.progress.highestUnlockedStage),
-            totalManualPresses: normalizeNumber(progress.totalManualPresses, defaults.progress.totalManualPresses),
-            bestScore: normalizeNumber(progress.bestScore, defaults.progress.bestScore),
+            energy: normalizeAmount(progress.energy),
+            highestUnlockedStage: normalizeCount(progress.highestUnlockedStage, BUTTONS.length - 1),
+            totalManualPresses: normalizeCount(progress.totalManualPresses),
+            bestScore: normalizeAmount(progress.bestScore),
         },
         upgrades: {
-            powerLevel: normalizeNumber(upgrades.powerLevel, defaults.upgrades.powerLevel),
-            healthLevel: normalizeNumber(upgrades.healthLevel, defaults.upgrades.healthLevel),
-            spawnSpeedLevel: normalizeNumber(upgrades.spawnSpeedLevel, defaults.upgrades.spawnSpeedLevel),
-            chainLightningLevel: normalizeNumber(upgrades.chainLightningLevel, defaults.upgrades.chainLightningLevel),
-            healingButtonLevel: normalizeNumber(upgrades.healingButtonLevel, defaults.upgrades.healingButtonLevel),
-            autoFingerLevel: normalizeNumber(upgrades.autoFingerLevel, defaults.upgrades.autoFingerLevel),
-            fireballLevel: normalizeNumber(upgrades.fireballLevel, defaults.upgrades.fireballLevel),
+            powerLevel: normalizeCount(upgrades.powerLevel),
+            healthLevel: normalizeCount(upgrades.healthLevel),
+            spawnSpeedLevel: normalizeCount(upgrades.spawnSpeedLevel, SPAWN_SPEED_UPGRADE.levels.length - 1),
+            chainLightningLevel: normalizeCount(upgrades.chainLightningLevel, CHAIN_LIGHTNING.levels.length - 1),
+            healingButtonLevel: normalizeCount(upgrades.healingButtonLevel, HEALING_BUTTON_UPGRADE.levels.length - 1),
+            autoFingerLevel: normalizeCount(upgrades.autoFingerLevel, AUTO_FINGER.levels.length - 1),
+            fireballLevel: normalizeCount(upgrades.fireballLevel, FIREBALL_DROP.levels.length - 1),
         },
         inventory: {
-            healItemCount: normalizeNumber(inventory.healItemCount, defaults.inventory.healItemCount),
+            healItemCount: normalizeCount(inventory.healItemCount),
         },
         events: {
-            completedGoldenRushes: normalizeArray(events.completedGoldenRushes),
-            completedRedLightEvents: normalizeArray(events.completedRedLightEvents),
-            polarityEventsPlayed: normalizeNumber(events.polarityEventsPlayed, defaults.events.polarityEventsPlayed),
-            pendingPolarityEventIndex: normalizeNumber(events.pendingPolarityEventIndex, defaults.events.pendingPolarityEventIndex),
+            completedGoldenRushes: normalizeCompletedEvents(events.completedGoldenRushes, BUTTONS.length),
+            completedRedLightEvents: normalizeCompletedEvents(events.completedRedLightEvents, RED_LIGHT_EVENT.appearances.length),
+            polarityEventsPlayed: normalizeCount(events.polarityEventsPlayed, polarityAttemptCount),
+            pendingPolarityEventIndex: isValidIndex(pendingPolarityEventIndex, polarityAttemptCount)
+                ? pendingPolarityEventIndex
+                : -1,
             hasSeenIntro: events.hasSeenIntro === true,
             hasSeenEnding: events.hasSeenEnding === true,
         },
@@ -92,22 +72,21 @@ function normalizeGameSave(savedGame) {
 }
 
 function loadGameSave() {
-    const savedValue = localStorage.getItem(GAME_SAVE_KEY);
-
-    if (savedValue === null) {
-        return createDefaultGameSave();
-    }
-
     try {
-        return normalizeGameSave(JSON.parse(savedValue));
+        return normalizeGameSave(JSON.parse(localStorage.getItem(GAME_SAVE_KEY)));
     } catch {
-        return createDefaultGameSave();
+        return normalizeGameSave();
     }
 }
 
 function saveGameSave(gameSave) {
     const normalizedSave = normalizeGameSave(gameSave);
-    localStorage.setItem(GAME_SAVE_KEY, JSON.stringify(normalizedSave));
+
+    try {
+        localStorage.setItem(GAME_SAVE_KEY, JSON.stringify(normalizedSave));
+    } catch {
+        // Keep the current session playable when browser storage is unavailable or full.
+    }
 }
 
 export { GAME_SAVE_KEY, loadGameSave, saveGameSave };
